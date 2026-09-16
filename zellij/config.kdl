@@ -177,7 +177,7 @@ keybinds clear-defaults=true {
         }
         // Launch (or focus) the zj-tasks task manager as a floating pane.
         bind "Alt t" {
-            LaunchOrFocusPlugin "file:/home/kyoroto/.config/zellij/plugins/zj-tasks.wasm" {
+            LaunchOrFocusPlugin "file:~/.config/zellij/plugins/zj-tasks.wasm" {
                 floating true
             }
         }
@@ -306,7 +306,7 @@ load_plugins {
     zellij:link
     // zj-pomodoro runs in the background (invisible) and surfaces itself as a
     // floating menu when a work/break session ends. Toggle with Alt m.
-    "file:/home/kyoroto/.config/zellij/plugins/zj-pomodoro.wasm" {
+    "file:~/.config/zellij/plugins/zj-pomodoro.wasm" {
         work_mins "90"
         break_mins "25"
     }

@@ -5,18 +5,56 @@ Personal dotfiles and development environment setup for Linux (Ubuntu, Arch, RHE
 ## ⚡ Quick Setup on New Machine
 
 ```bash
-git clone <YOUR_REPO_URL> ~/configs
+git clone --recursive <YOUR_REPO_URL> ~/configs
 cd ~/configs
 ./bootstrap.sh
 ```
+
+**Clone to `~/configs`.** `tmux.conf` loads its custom plugins from
+`$HOME/configs/tmux/plugins/...` by absolute path, so another location breaks them.
+
+`--recursive` matters: the tmux and zellij plugins are submodules carrying
+prebuilt `.wasm` binaries. If you forget it, `./setup.sh` fetches them anyway.
 
 **That's it!** The script will:
 - ✅ Detect your Linux distribution
 - ✅ Install all modern CLI tools
 - ✅ Set up Docker & Kubernetes tools
 - ✅ Configure shell with auto-suggestions
-- ✅ Link all configuration files
+- ✅ Link all configuration files (delegates to `./setup.sh`)
 - ✅ Install everything you need
+
+### Configs only, no package installs
+
+`bootstrap.sh` installs a lot of software. To only symlink the dotfiles:
+
+```bash
+git clone --recursive <YOUR_REPO_URL> ~/configs
+~/configs/setup.sh
+```
+
+`setup.sh` is idempotent — re-run it any time. Existing real files are moved to
+`<name>.bak` first; existing symlinks are just repointed. It links:
+
+| Repo path | Installs to |
+|---|---|
+| `bashrc`, `.bash_aliases`, `.inputrc`, `.gitconfig` | `~/` |
+| `alacritty/`, `kitty/` | `~/.config/<app>/` |
+| `tmux/tmux.conf`, `tmux/scripts` | `~/.config/tmux/` |
+| `zellij/config.kdl`, `layouts`, `themes`, plugin `.wasm` | `~/.config/zellij/` |
+| `nvim/` | `~/.config/nvim` |
+| `bin/` | `~/bin` |
+
+Afterwards: `exec bash`, then `prefix + I` in tmux for TPM plugins, and open
+nvim once so lazy.nvim installs from `lazy-lock.json`.
+
+**Git identity is not in this repo** (`.gitconfig` is public, so it carries no
+`[user]` block). Set it on each machine:
+
+```bash
+git config --global user.name  "Your Name"
+git config --global user.email "you@example.com"
+```
 
 **Full documentation:** [BOOTSTRAP.md](./BOOTSTRAP.md)
 

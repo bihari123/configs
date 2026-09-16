@@ -1,110 +1,91 @@
 #!/bin/bash
-
 # Config Setup Script
-# This script sets up all configurations from this repository
+# Symlinks every config in this repo into place. Safe to re-run: existing real
+# files are moved aside to <name>.bak, existing symlinks are just repointed.
+#
+# Fresh machine:  git clone --recursive <repo> ~/configs && ~/configs/setup.sh
 
-set -e  # Exit on error
+set -euo pipefail
 
-# Colors for output
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-RED='\033[0;31m'
-NC='\033[0m' # No Color
+GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
+# link <repo-relative-source> <absolute-dest>
+# Refuses to create a dangling link, so a config deleted from the repo fails
+# loudly here instead of silently pointing nowhere.
+link() {
+    local src="$SCRIPT_DIR/$1" dest="$2"
+    if [ ! -e "$src" ]; then
+        echo -e "${RED}✗ missing in repo: $1${NC}" >&2
+        return 1
+    fi
+    mkdir -p "$(dirname "$dest")"
+    if [ -e "$dest" ] && [ ! -L "$dest" ]; then
+        echo "  backing up $dest -> $dest.bak"
+        rm -rf "$dest.bak"
+        mv "$dest" "$dest.bak"
+    fi
+    ln -sfn "$src" "$dest"
+    echo -e "${GREEN}✓${NC} $1 -> $dest"
+}
 
 echo -e "${GREEN}Setting up configurations...${NC}"
 
-# Get the directory where this script is located
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-
-# Setup tmux configuration (XDG path: ~/.config/tmux/tmux.conf)
-echo -e "${YELLOW}Setting up tmux configuration...${NC}"
-mkdir -p "$HOME/.config/tmux"
-if [ -f "$HOME/.config/tmux/tmux.conf" ] && [ ! -L "$HOME/.config/tmux/tmux.conf" ]; then
-    echo "Backing up existing tmux.conf to tmux.conf.bak"
-    cp "$HOME/.config/tmux/tmux.conf" "$HOME/.config/tmux/tmux.conf.bak"
-fi
-ln -sf "$SCRIPT_DIR/tmux/tmux.conf" "$HOME/.config/tmux/tmux.conf"
-echo -e "${GREEN}✓ Tmux configuration linked${NC}"
-
-# Link tmux helper scripts (resurrect wrappers, welcome launcher, etc.)
-# tmux.conf references these at ~/.config/tmux/scripts/. Use -n so an existing
-# symlink isn't dereferenced (which would nest the link inside the target dir).
-if [ -e "$HOME/.config/tmux/scripts" ] && [ ! -L "$HOME/.config/tmux/scripts" ]; then
-    echo "Backing up existing tmux scripts dir to scripts.bak"
-    rm -rf "$HOME/.config/tmux/scripts.bak"
-    mv "$HOME/.config/tmux/scripts" "$HOME/.config/tmux/scripts.bak"
-fi
-ln -sfn "$SCRIPT_DIR/tmux/scripts" "$HOME/.config/tmux/scripts"
-echo -e "${GREEN}✓ Tmux scripts linked${NC}"
-
-# Setup alacritty configuration
-echo -e "${YELLOW}Setting up alacritty configuration...${NC}"
-mkdir -p "$HOME/.config/alacritty"
-if [ -f "$HOME/.config/alacritty/alacritty.toml" ]; then
-    echo "Backing up existing alacritty.toml to alacritty.toml.bak"
-    cp "$HOME/.config/alacritty/alacritty.toml" "$HOME/.config/alacritty/alacritty.toml.bak"
-fi
-ln -sf "$SCRIPT_DIR/alacritty/alacritty.toml" "$HOME/.config/alacritty/alacritty.toml"
-echo -e "${GREEN}✓ Alacritty configuration linked${NC}"
-
-# Setup kitty configuration
-echo -e "${YELLOW}Setting up kitty configuration...${NC}"
-mkdir -p "$HOME/.config/kitty"
-if [ -f "$HOME/.config/kitty/kitty.conf" ] && [ ! -L "$HOME/.config/kitty/kitty.conf" ]; then
-    echo "Backing up existing kitty.conf to kitty.conf.bak"
-    cp "$HOME/.config/kitty/kitty.conf" "$HOME/.config/kitty/kitty.conf.bak"
-fi
-ln -sf "$SCRIPT_DIR/kitty/kitty.conf" "$HOME/.config/kitty/kitty.conf"
-echo -e "${GREEN}✓ Kitty configuration linked${NC}"
-
-# Setup neovim configuration (AstroNvim). Symlink the whole config dir; use -n so
-# an existing symlink isn't dereferenced into a nested link.
-echo -e "${YELLOW}Setting up neovim configuration...${NC}"
-if [ -e "$HOME/.config/nvim" ] && [ ! -L "$HOME/.config/nvim" ]; then
-    echo "Backing up existing nvim config dir to nvim.bak"
-    rm -rf "$HOME/.config/nvim.bak"
-    mv "$HOME/.config/nvim" "$HOME/.config/nvim.bak"
-fi
-ln -sfn "$SCRIPT_DIR/nvim" "$HOME/.config/nvim"
-echo -e "${GREEN}✓ Neovim configuration linked${NC}"
-
-# Setup oh-my-posh configuration
-echo -e "${YELLOW}Setting up oh-my-posh configuration...${NC}"
-if [ -f "$HOME/.config/oh-my-posh-dark.omp.json" ]; then
-    echo "Backing up existing oh-my-posh-dark.omp.json to oh-my-posh-dark.omp.json.bak"
-    cp "$HOME/.config/oh-my-posh-dark.omp.json" "$HOME/.config/oh-my-posh-dark.omp.json.bak"
-fi
-ln -sf "$SCRIPT_DIR/oh-my-posh/dark-colorblind.omp.json" "$HOME/.config/oh-my-posh-dark.omp.json"
-echo -e "${GREEN}✓ Oh-my-posh configuration linked${NC}"
-
-# Setup bin directory and scripts
-echo -e "${YELLOW}Setting up scripts...${NC}"
-mkdir -p "$HOME/bin"
-
-# Copy pomodoro script
-cp "$SCRIPT_DIR/bin/pomodoro" "$HOME/bin/"
-chmod +x "$HOME/bin/pomodoro"
-echo -e "${GREEN}✓ Pomodoro timer installed${NC}"
-
-# Add ~/bin to PATH if not already there
-if ! echo "$PATH" | grep -q "$HOME/bin"; then
-    echo -e "${YELLOW}Adding ~/bin to PATH...${NC}"
-    echo 'export PATH="$HOME/bin:$PATH"' >> "$HOME/.bashrc"
-    echo -e "${GREEN}✓ PATH updated (reload shell or run 'source ~/.bashrc')${NC}"
+# Submodules (tmux + zellij plugins). No-op if cloned with --recursive.
+if [ -f "$SCRIPT_DIR/.gitmodules" ]; then
+    echo -e "${YELLOW}Fetching plugin submodules...${NC}"
+    git -C "$SCRIPT_DIR" submodule update --init --recursive
 fi
 
-# Install tmux plugin manager if not present
-# tmux.conf loads TPM from ~/.config/tmux/plugins/tpm, so install it there.
+echo -e "${YELLOW}Shell...${NC}"
+link bashrc         "$HOME/.bashrc"
+link .bash_aliases  "$HOME/.bash_aliases"
+link .inputrc       "$HOME/.inputrc"
+link .gitconfig     "$HOME/.gitconfig"
+
+echo -e "${YELLOW}Terminals...${NC}"
+link alacritty/alacritty.toml "$HOME/.config/alacritty/alacritty.toml"
+link kitty/kitty.conf         "$HOME/.config/kitty/kitty.conf"
+
+echo -e "${YELLOW}Multiplexers...${NC}"
+# tmux.conf loads the custom plugins straight from $HOME/configs/tmux/plugins
+# (hardcoded, see tmux.conf:59-64), while TPM manages its own plugins under
+# ~/.config/tmux/plugins. Those two sets are separate - do not link them together.
+link tmux/tmux.conf "$HOME/.config/tmux/tmux.conf"
+link tmux/scripts   "$HOME/.config/tmux/scripts"
+# zellij's config and layouts point at flat ~/.config/zellij/plugins/<name>.wasm,
+# but the repo keeps each plugin in its own submodule dir - so link the config
+# pieces, then link each prebuilt .wasm into the flat layout zellij expects.
+link zellij/config.kdl "$HOME/.config/zellij/config.kdl"
+link zellij/layouts    "$HOME/.config/zellij/layouts"
+link zellij/themes     "$HOME/.config/zellij/themes"
+for plugin in status-bar tab-bar zj-tasks zj-pomodoro; do
+    link "zellij/plugins/$plugin/$plugin.wasm" "$HOME/.config/zellij/plugins/$plugin.wasm"
+done
+
+echo -e "${YELLOW}Editor...${NC}"
+link nvim "$HOME/.config/nvim"
+
+echo -e "${YELLOW}Scripts...${NC}"
+link bin "$HOME/bin"
+
 if [ ! -d "$HOME/.config/tmux/plugins/tpm" ]; then
     echo -e "${YELLOW}Installing tmux plugin manager...${NC}"
-    git clone https://github.com/tmux-plugins/tpm "$HOME/.config/tmux/plugins/tpm"
-    echo -e "${GREEN}✓ TPM installed${NC}"
-    echo -e "${YELLOW}Remember to press 'prefix + I' in tmux to install plugins${NC}"
+    git clone --depth 1 https://github.com/tmux-plugins/tpm "$HOME/.config/tmux/plugins/tpm"
 fi
 
 echo -e "${GREEN}Setup complete!${NC}"
 echo ""
 echo "Next steps:"
-echo "1. Reload your shell: source ~/.bashrc"
-echo "2. Start tmux and press 'prefix + I' to install plugins"
-echo "3. Run 'pomodoro' to start the timer"
+echo "1. Reload your shell:  exec bash"
+echo "2. In tmux, press 'prefix + I' to install plugins"
+echo "3. Open nvim once to let lazy.nvim install plugins from lazy-lock.json"
+
+# .gitconfig carries no [user] block on purpose (it is public). Without one,
+# commits on this machine will fail.
+if ! git config --get user.email >/dev/null 2>&1; then
+    echo ""
+    echo -e "${YELLOW}No git identity set. Run:${NC}"
+    echo '  git config --global user.name  "Your Name"'
+    echo '  git config --global user.email "you@example.com"'
+fi

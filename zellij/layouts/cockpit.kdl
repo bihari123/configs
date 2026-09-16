@@ -10,10 +10,10 @@
 // them instead of its built-ins; there are no plugin settings in this file.
 layout {
     pane size=1 borderless=true {
-        plugin location="file:/home/kyoroto/.config/zellij/plugins/status-bar.wasm"
+        plugin location="file:~/.config/zellij/plugins/status-bar.wasm"
     }
     pane
     pane size=1 borderless=true {
-        plugin location="file:/home/kyoroto/.config/zellij/plugins/tab-bar.wasm"
+        plugin location="file:~/.config/zellij/plugins/tab-bar.wasm"
     }
 }

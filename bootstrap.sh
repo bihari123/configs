@@ -1936,77 +1936,21 @@ install_k9s() {
 setup_configs() {
   step "Setting up configuration files"
 
-  # Backup existing configs
+  # Config linking lives in setup.sh - the single source of truth for what gets
+  # symlinked where. bootstrap.sh handles packages; setup.sh handles configs.
+  # (This used to be a duplicated, drifting copy of that logic.)
   backup_dir="$HOME/.config-backup-$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$backup_dir"
-
-  # Backup existing files
-  [ -f ~/.bashrc ] && cp ~/.bashrc "$backup_dir/"
-  [ -f ~/.bash_aliases ] && cp ~/.bash_aliases "$backup_dir/"
-  [ -f ~/.gitconfig ] && cp ~/.gitconfig "$backup_dir/"
-  [ -f ~/.inputrc ] && cp ~/.inputrc "$backup_dir/"
-
+  for f in ~/.bashrc ~/.bash_aliases ~/.gitconfig ~/.inputrc; do
+    [ -f "$f" ] && cp "$f" "$backup_dir/"
+  done
   info "Backed up existing configs to: $backup_dir"
 
-  # Symlink or copy configs
-  if [ -d "$SCRIPT_DIR" ]; then
-    info "Symlinking configuration files..."
-
-    # Bash configs
-    # Append only the custom tail of the repo bashrc (lines 126+: PATH, starship,
-    # zoxide, fzf, pyenv, nvm, functions) into the EXISTING ~/.bashrc. We never
-    # remove or symlink ~/.bashrc: lines 1-125 are stock Debian boilerplate the
-    # system file already has, and a symlink would make the later go/vcpkg/pyenv
-    # PATH appends write back into the tracked repo file. The marker guard keeps
-    # re-runs idempotent so the block is pasted at most once.
-    touch ~/.bashrc
-    if ! grep -q "# >>> configs bashrc >>>" ~/.bashrc; then
-      {
-        printf '\n# >>> configs bashrc >>>\n'
-        sed -n '126,$p' "$SCRIPT_DIR/bashrc"
-        printf '# <<< configs bashrc <<<\n'
-      } >>~/.bashrc
-    fi
-    ln -sf "$SCRIPT_DIR/.bash_aliases" ~/.bash_aliases
-    ln -sf "$SCRIPT_DIR/.inputrc" ~/.inputrc
-
-    # Git config
-    ln -sf "$SCRIPT_DIR/.gitconfig" ~/.gitconfig
-
-    # Tmux (repo file is tmux/.tmux.conf; link to both classic and XDG paths)
-    mkdir -p ~/.config/tmux
-    [ -f "$SCRIPT_DIR/tmux/.tmux.conf" ] && ln -sf "$SCRIPT_DIR/tmux/.tmux.conf" ~/.config/tmux/tmux.conf
-    [ -f "$SCRIPT_DIR/tmux/.tmux.conf" ] && ln -sf "$SCRIPT_DIR/tmux/.tmux.conf" ~/.tmux.conf
-
-    # Alacritty
-    mkdir -p ~/.config/alacritty
-    ln -sf "$SCRIPT_DIR/alacritty/alacritty.toml" ~/.config/alacritty/alacritty.toml
-
-    # Note: Starship config is ~/.config/starship.toml (create manually if needed)
-
-    # Neovim: intentionally skipped. Manage ~/.config/nvim yourself (the repo's
-    # nvim-config is a submodule); bootstrap does not touch it.
-
-    # k9s
-    mkdir -p ~/.config/k9s/skins
-    [ -f "$SCRIPT_DIR/k9s/config.yaml" ] && ln -sf "$SCRIPT_DIR/k9s/config.yaml" ~/.config/k9s/config.yaml
-    [ -f "$SCRIPT_DIR/k9s/skins/github-dark.yaml" ] && ln -sf "$SCRIPT_DIR/k9s/skins/github-dark.yaml" ~/.config/k9s/skins/github-dark.yaml
-
-    # lazydocker
-    mkdir -p ~/.config/lazydocker
-    [ -f "$SCRIPT_DIR/lazydocker/config.yml" ] && ln -sf "$SCRIPT_DIR/lazydocker/config.yml" ~/.config/lazydocker/config.yml
-
-    # Bin scripts
-    mkdir -p ~/bin
-    if [ -d "$SCRIPT_DIR/bin" ]; then
-      for script in "$SCRIPT_DIR/bin"/*; do
-        [ -f "$script" ] && ln -sf "$script" ~/bin/$(basename "$script")
-      done
-    fi
-
+  if [ -x "$SCRIPT_DIR/setup.sh" ]; then
+    "$SCRIPT_DIR/setup.sh"
     success "Configuration files symlinked"
   else
-    error "Config directory not found: $SCRIPT_DIR"
+    error "setup.sh not found or not executable: $SCRIPT_DIR/setup.sh"
     return 1
   fi
 }
@@ -2018,24 +1962,16 @@ setup_configs() {
 install_tmux_plugins() {
   step "Installing Tmux Plugin Manager"
 
-  if [ ! -d ~/.tmux/plugins/tpm ]; then
-    git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
+  # tmux.conf loads TPM from the XDG path (run '~/.config/tmux/plugins/tpm/tpm'),
+  # so it must live there - not the legacy ~/.tmux/plugins. setup.sh installs it;
+  # this is the fallback for when bootstrap runs without setup.sh having been run.
+  if [ ! -d ~/.config/tmux/plugins/tpm ]; then
+    git clone --depth 1 https://github.com/tmux-plugins/tpm ~/.config/tmux/plugins/tpm
     success "TPM installed"
-    info "Run 'tmux' and press Ctrl+g + I to install tmux plugins"
   else
     info "TPM already installed"
   fi
-
-  # Create symlinks for XDG plugin path if plugins exist there
-  # TPM on modern systems uses ~/.config/tmux/plugins, but our scripts expect ~/.tmux/plugins
-  if [ -d ~/.config/tmux/plugins ]; then
-    for plugin in tmux-resurrect tmux-continuum tmux-logging tmux-yank tmux-sensible; do
-      if [ -d ~/.config/tmux/plugins/$plugin ] && [ ! -e ~/.tmux/plugins/$plugin ]; then
-        ln -s ~/.config/tmux/plugins/$plugin ~/.tmux/plugins/$plugin
-      fi
-    done
-    success "Created plugin symlinks from ~/.config/tmux/plugins to ~/.tmux/plugins"
-  fi
+  info "Run 'tmux' and press prefix + I to install tmux plugins"
 }
 
 # =============================================================================
