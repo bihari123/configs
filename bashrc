@@ -253,3 +253,24 @@ if [ -f "$HOME/google-cloud-sdk/path.bash.inc" ]; then . "$HOME/google-cloud-sdk
 
 # The next line enables shell command completion for gcloud.
 if [ -f "$HOME/google-cloud-sdk/completion.bash.inc" ]; then . "$HOME/google-cloud-sdk/completion.bash.inc"; fi
+
+# ============================================================================
+# tmux welcome launcher (zellij-style new-vs-restore picker)
+# ============================================================================
+# Typing bare `tmux` opens the picker instead of a raw session. Everything else
+# passes straight through: `tmux attach`, `tmux new -s foo`, `tmux send-keys`,
+# etc. all reach the real binary, and scripts are unaffected (they don't load
+# interactive shell functions). `tm` is an explicit alias for the same picker.
+alias tm="$HOME/.config/tmux/scripts/tmux-welcome.sh"
+tmux() {
+    if [ "$#" -eq 0 ] && [ -z "$TMUX" ] \
+       && [ -x "$HOME/.config/tmux/scripts/tmux-welcome.sh" ]; then
+        "$HOME/.config/tmux/scripts/tmux-welcome.sh"
+    else
+        command tmux "$@"
+    fi
+}
+export PATH=$PATH:/usr/local/zig
+export PATH=$PATH:~/.local/bin
+export PATH=$PATH:/usr/local/go/bin
+export PATH="$PATH:$(go env GOPATH)/bin"
