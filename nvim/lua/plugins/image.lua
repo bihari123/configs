@@ -93,6 +93,19 @@ return {
     opts = {
       image = {
         enabled = true,
+        -- PDF pages rendered ~30% of the window. Root cause: snacks rasterizes
+        -- the page at `-density 192`, so the PNG records dpi=192, and its sizing
+        -- math (snacks/image/util.lua `fit`) computes display size as
+        -- `raster_px / dpi * 96`, i.e. HALF the pixels at 192 dpi. `fit` only
+        -- ever scales down, never up, so that halved size is shown as-is.
+        -- Fix: rasterize high (288) for crispness, then stamp the density back
+        -- to 96 before the write so `raster_px / dpi * 96 == raster_px`. The
+        -- page then exceeds the window and `fit` downscales it to fill.
+        convert = {
+          magick = {
+            pdf = { "-density", 288, "{src}[{page}]", "-background", "white", "-alpha", "remove", "-trim", "+repage", "-units", "PixelsPerInch", "-density", 96 },
+          },
+        },
         doc = {
           -- render image references (![](foo.png)) inline in the buffer
           inline = true,
