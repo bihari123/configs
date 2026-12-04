@@ -137,7 +137,7 @@ elif [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
     echo "  $0          - Interactive mode"
     echo "  $0 dim      - Quick switch to dim room settings"
     echo "  $0 dark     - Quick switch to dark room settings"
-    echo "  $0 medium   - Quick switch to medium settings (dark profile + 35% brightness)"
+    echo "  $0 medium   - Quick switch to medium settings (dark profile + 20% brightness)"
     echo "  $0 lit      - Quick switch to lit room settings"
     echo "  $0 status   - Show current settings"
     echo "  $0 --help   - Show this help"
@@ -167,12 +167,12 @@ detect_displays() {
 apply_dark_room() {
     echo -e "\n${YELLOW}Applying dark room settings...${NC}"
     echo "  Brightness: 0%"
-    echo "  Contrast: 75%"
+    echo "  Contrast: 65%"
 
     for display in $DISPLAYS; do
         echo -e "  ${BLUE}Configuring Display $display...${NC}"
         ddcutil setvcp 10 0 --display $display 2>/dev/null || true
-        ddcutil setvcp 12 75 --display $display 2>/dev/null || true
+        ddcutil setvcp 12 65 --display $display 2>/dev/null || true
     done
 
     # Apply redshift if available
@@ -189,12 +189,12 @@ apply_dark_room() {
 apply_dim_room() {
     echo -e "\n${YELLOW}Applying dim room settings...${NC}"
     echo "  Brightness: 0%"
-    echo "  Contrast: 70%"
+    echo "  Contrast: 65%"
 
     for display in $DISPLAYS; do
         echo -e "  ${BLUE}Configuring Display $display...${NC}"
         ddcutil setvcp 10 0 --display $display 2>/dev/null || true
-        ddcutil setvcp 12 70 --display $display 2>/dev/null || true
+        ddcutil setvcp 12 65 --display $display 2>/dev/null || true
         # Saturation is not supported on all monitors
         ddcutil setvcp 8A 40 --display $display 2>/dev/null || true
     done
@@ -212,13 +212,13 @@ apply_dim_room() {
 # Function to apply medium settings (dark profile + mid brightness for afternoon daylight)
 apply_medium() {
     echo -e "\n${YELLOW}Applying medium settings (afternoon daylight)...${NC}"
-    echo "  Brightness: 35%"
-    echo "  Contrast: 75%"
+    echo "  Brightness: 20%"
+    echo "  Contrast: 65%"
 
     for display in $DISPLAYS; do
         echo -e "  ${BLUE}Configuring Display $display...${NC}"
-        ddcutil setvcp 10 35 --display $display 2>/dev/null || true
-        ddcutil setvcp 12 75 --display $display 2>/dev/null || true
+        ddcutil setvcp 10 20 --display $display 2>/dev/null || true
+        ddcutil setvcp 12 65 --display $display 2>/dev/null || true
     done
 
     # Apply redshift if available (same as dark profile)
@@ -235,12 +235,12 @@ apply_medium() {
 apply_lit_room() {
     echo -e "\n${YELLOW}Applying well-lit room settings...${NC}"
     echo "  Brightness: 70%"
-    echo "  Contrast: 75%"
+    echo "  Contrast: 65%"
 
     for display in $DISPLAYS; do
         echo -e "  ${BLUE}Configuring Display $display...${NC}"
         ddcutil setvcp 10 70 --display $display 2>/dev/null || true
-        ddcutil setvcp 12 75 --display $display 2>/dev/null || true
+        ddcutil setvcp 12 65 --display $display 2>/dev/null || true
     done
     
     # Reset redshift if available
